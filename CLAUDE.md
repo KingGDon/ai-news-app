@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-Next.js 기본 템플릿과 PRD의 기술 스택 의존성이 설치된 상태이며, **앱 코드는 아직 작성되지 않았습니다.** `PRD.md`가 요구사항, 데이터 모델, API 구성, 수용 기준의 기준 문서입니다. 구현 전에 반드시 읽으세요.
+Clerk 설정과 DB 스키마(`src/db/schema.ts`, Neon에 마이그레이션 적용됨)까지 되어 있으며, **뉴스 수집·카테고리·Notion 기능은 아직 작성되지 않았습니다.** `PRD.md`가 요구사항, 데이터 모델, API 구성, 수용 기준의 기준 문서입니다. 구현 전에 반드시 읽으세요.
 
 ## 명령어
 
@@ -12,9 +12,13 @@ Next.js 기본 템플릿과 PRD의 기술 스택 의존성이 설치된 상태�
 npm run dev     # 개발 서버
 npm run build   # 프로덕션 빌드
 npm run lint    # eslint
+npm run db:generate  # 스키마 변경분으로 마이그레이션 SQL 생성 (drizzle/)
+npm run db:migrate   # 마이그레이션을 Neon에 적용
 ```
 
-테스트 러너는 설정되어 있지 않습니다. `drizzle-kit`과 `dotenv`가 devDependencies로 설치되어 있지만, `drizzle.config.ts`와 DB 스크립트는 아직 없습니다.
+테스트 러너는 설정되어 있지 않습니다. DB 스크립트는 `.env.local`의 `DATABASE_URL`을 사용합니다.
+
+카테고리를 삭제할 때는 기사를 '기타'(`isFallback`)로 먼저 옮겨야 합니다(FK가 삭제를 거부함). `neon-http`는 대화형 트랜잭션이 없으므로 `db.batch([...])`를 사용하세요.
 
 ## Next.js 버전 주의
 
