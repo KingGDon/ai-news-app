@@ -33,12 +33,17 @@ export function NewsCard({
       <h2 className="mt-3 line-clamp-2 text-base font-semibold leading-snug">
         {article.titleKo}
       </h2>
-      <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-neutral-500">
-        {article.titleOriginal}
-      </p>
-      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-neutral-400">
-        {article.summaryKo}
-      </p>
+      {/* AI 번역 전에는 titleKo가 원문과 같으므로 중복 표시하지 않는다. */}
+      {article.titleOriginal !== article.titleKo && (
+        <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-neutral-500">
+          {article.titleOriginal}
+        </p>
+      )}
+      {article.summaryKo && (
+        <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-neutral-400">
+          {article.summaryKo}
+        </p>
+      )}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-neutral-800">
         <time

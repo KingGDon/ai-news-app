@@ -5,8 +5,10 @@ import { db } from "@/db";
 import { sampleArticles, sampleCategories } from "@/db/sample-data";
 import { articles, categories, type Article } from "@/db/schema";
 import { CategoryBar } from "@/components/category-bar";
+import { FetchButton } from "@/components/fetch-button";
 import { Header } from "@/components/header";
 import { NewsCard } from "@/components/news-card";
+import { Pagination } from "@/components/pagination";
 import { AuthModal } from "../auth-modal";
 
 export const metadata: Metadata = { title: "대시보드 · AI 뉴스 수집기" };
@@ -14,8 +16,7 @@ export const metadata: Metadata = { title: "대시보드 · AI 뉴스 수집기"
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 보관 기간·최대 개수 정책이 정해지기 전까지 화면에 그리는 개수만 제한한다.
-const LIST_LIMIT = 100;
+const PAGE_SIZE = 9;
 
 export default async function DashboardPage({
   searchParams,
@@ -23,8 +24,12 @@ export default async function DashboardPage({
   const { userId } = await auth();
   if (!userId) return <AuthModal />;
 
-  const { category } = await searchParams;
+  const { category, page: pageParam } = await searchParams;
   const requested = typeof category === "string" ? category : null;
+  const requestedPage =
+    typeof pageParam === "string" && /^\d+$/.test(pageParam)
+      ? Number(pageParam)
+      : 1;
 
   // 모든 쿼리는 userId로 범위를 제한한다.
   const [userCategories, counts] = await Promise.all([
@@ -63,6 +68,12 @@ export default async function DashboardPage({
       ? (chips.find((c) => c.id === requested) ?? null)
       : null;
 
+  // 선택한 카테고리(또는 전체)의 기사 수로 전체 페이지 수를 구한다.
+  // 범위를 벗어난 페이지 번호는 가장 가까운 유효한 페이지로 맞춘다.
+  const listTotal = selected ? selected.count : totalCount;
+  const totalPages = Math.max(1, Math.ceil(listTotal / PAGE_SIZE));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+
   let list: Article[];
   if (isSample) {
     list = sampleArticles
@@ -84,7 +95,8 @@ export default async function DashboardPage({
       .sort(
         (a, b) =>
           (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0),
-      );
+      )
+      .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   } else {
     list = await db
       .select()
@@ -99,23 +111,37 @@ export default async function DashboardPage({
       .orderBy(
         sql`${articles.publishedAt} desc nulls last`,
         desc(articles.fetchedAt),
+        // 발행일·수집 시각이 같은 기사도 페이지 사이에서 순서가 흔들리지 않게 한다.
+        desc(articles.id),
       )
-      .limit(LIST_LIMIT);
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE);
   }
 
   const categoryName = new Map(chips.map((c) => [c.id, c.name]));
+
+  const hrefFor = (p: number) => {
+    const params = new URLSearchParams();
+    if (selected) params.set("category", selected.id);
+    if (p > 1) params.set("page", String(p));
+    const qs = params.toString();
+    return qs ? `/dashboard?${qs}` : "/dashboard";
+  };
 
   return (
     <div className="flex-1 bg-slate-50 dark:bg-neutral-950">
       <Header />
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            오늘의 AI 뉴스
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
-            최신 기사부터 보여 드려요.
-          </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              오늘의 AI 뉴스
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
+              최신 기사부터 보여 드려요.
+            </p>
+          </div>
+          <FetchButton />
         </div>
 
         {isSample && (
@@ -161,6 +187,8 @@ export default async function DashboardPage({
             ))}
           </ul>
         )}
+
+        <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
       </main>
     </div>
   );
