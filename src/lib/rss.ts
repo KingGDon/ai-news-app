@@ -21,6 +21,8 @@ export type FeedItem = {
   url: string;
   guid: string | null;
   titleOriginal: string;
+  // 요약 재료로만 Claude에 전달하고 DB에는 저장하지 않는다(저작권).
+  snippet: string;
   publishedAt: Date;
 };
 
@@ -28,6 +30,7 @@ export type FeedError = { source: Source; name: string; message: string };
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10_000;
+const SNIPPET_MAX = 1000;
 
 // TechCrunch는 기본 User-Agent 요청을 403으로 거절하므로 헤더를 지정한다.
 const parser = new Parser({
@@ -58,6 +61,7 @@ async function fetchFeed(
       url,
       guid: item.guid?.trim() || null,
       titleOriginal: title,
+      snippet: (item.contentSnippet ?? "").trim().slice(0, SNIPPET_MAX),
       publishedAt: date,
     });
   }

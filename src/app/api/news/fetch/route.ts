@@ -1,7 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { articles } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { articles, categories } from "@/db/schema";
+import { enrichArticles } from "@/lib/ai/enrich";
 import { ensureDefaultCategories } from "@/lib/categories";
 import { fetchRecentItems } from "@/lib/rss";
 
@@ -14,7 +16,7 @@ export async function POST() {
   }
 
   try {
-    const fallbackCategoryId = await ensureDefaultCategories(userId);
+    await ensureDefaultCategories(userId);
     const { items, errors } = await fetchRecentItems();
 
     // 두 피드가 모두 실패하면 실패로 응답한다.
@@ -25,34 +27,73 @@ export async function POST() {
       );
     }
 
-    let added = 0;
-    if (items.length > 0) {
-      // 같은 URL이 두 번 들어오면 한 번의 insert 안에서 충돌하므로 미리 제거한다.
-      const unique = [...new Map(items.map((i) => [i.url, i])).values()];
+    // 같은 URL이 두 번 들어올 수 있으므로 먼저 중복을 제거하고,
+    // 이미 저장된 URL은 AI 호출 전에 제외한다.
+    const unique = [...new Map(items.map((i) => [i.url, i])).values()];
+    const existing = unique.length
+      ? await db
+          .select({ url: articles.url })
+          .from(articles)
+          .where(
+            and(
+              eq(articles.userId, userId),
+              inArray(
+                articles.url,
+                unique.map((i) => i.url),
+              ),
+            ),
+          )
+      : [];
+    const known = new Set(existing.map((r) => r.url));
+    const fresh = unique.filter((i) => !known.has(i.url));
 
-      // AI 분류 전 임시값: 제목은 원문, 요약은 빈 값, 카테고리는 '기타'.
+    let added = 0;
+    let failed = 0;
+    if (fresh.length > 0) {
+      const userCategories = await db
+        .select({
+          id: categories.id,
+          name: categories.name,
+          description: categories.description,
+          isFallback: categories.isFallback,
+        })
+        .from(categories)
+        .where(eq(categories.userId, userId));
+
+      const enriched = await enrichArticles(fresh, userCategories);
+
+      // 번역·요약에 실패한 기사는 저장하지 않는다. 다시 누르면 신규 기사로 재처리된다.
       // 원문 전문은 저장하지 않는다.
-      const inserted = await db
-        .insert(articles)
-        .values(
-          unique.map((item) => ({
+      const rows = fresh.flatMap((item, i) => {
+        const e = enriched[i];
+        if (!e) return [];
+        return [
+          {
             userId,
             source: item.source,
             url: item.url,
             guid: item.guid,
             titleOriginal: item.titleOriginal,
-            titleKo: item.titleOriginal,
-            summaryKo: "",
-            categoryId: fallbackCategoryId,
+            titleKo: e.titleKo,
+            summaryKo: e.summaryKo,
+            categoryId: e.categoryId,
             publishedAt: item.publishedAt,
-          })),
-        )
-        .onConflictDoNothing({ target: [articles.userId, articles.url] })
-        .returning({ id: articles.id });
-      added = inserted.length;
+          },
+        ];
+      });
+      failed = fresh.length - rows.length;
+
+      if (rows.length > 0) {
+        const inserted = await db
+          .insert(articles)
+          .values(rows)
+          .onConflictDoNothing({ target: [articles.userId, articles.url] })
+          .returning({ id: articles.id });
+        added = inserted.length;
+      }
     }
 
-    return NextResponse.json({ added, errors });
+    return NextResponse.json({ added, failed, errors });
   } catch (error) {
     console.error("[news/fetch]", error);
     return NextResponse.json(
