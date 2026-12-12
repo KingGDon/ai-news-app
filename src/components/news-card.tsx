@@ -1,0 +1,73 @@
+import type { Article } from "@/db/schema";
+
+const SOURCE_LABEL: Record<Article["source"], string> = {
+  techcrunch: "TechCrunch",
+  theverge: "The Verge",
+};
+
+const dateFormat = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "medium",
+  timeZone: "Asia/Seoul",
+});
+
+export function NewsCard({
+  article,
+  categoryName,
+}: {
+  article: Article;
+  categoryName: string;
+}) {
+  const date = article.publishedAt ?? article.fetchedAt;
+
+  return (
+    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 transition hover:shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+          {categoryName}
+        </span>
+        <span className="text-xs text-slate-500 dark:text-neutral-500">
+          {SOURCE_LABEL[article.source]}
+        </span>
+      </div>
+
+      <h2 className="mt-3 line-clamp-2 text-base font-semibold leading-snug">
+        {article.titleKo}
+      </h2>
+      <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-neutral-500">
+        {article.titleOriginal}
+      </p>
+      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-neutral-400">
+        {article.summaryKo}
+      </p>
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-neutral-800">
+        <time
+          dateTime={date.toISOString()}
+          className="text-xs text-slate-500 dark:text-neutral-500"
+        >
+          {dateFormat.format(date)}
+        </time>
+        <div className="flex items-center gap-3">
+          {article.notionPageUrl && (
+            <a
+              href={article.notionPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 hover:underline dark:bg-emerald-950 dark:text-emerald-300"
+            >
+              저장됨 ↗
+            </a>
+          )}
+          <a
+            href={article.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-300"
+          >
+            원문 보기 ↗
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
