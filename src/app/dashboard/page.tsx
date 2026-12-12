@@ -47,7 +47,8 @@ export default async function DashboardPage({
   ]);
 
   // 저장된 기사가 하나도 없으면 DB 대신 예제 데이터(src/db/sample-data.ts)를 보여 준다.
-  const isSample = counts.length === 0;
+  // 카테고리를 추가하면 기본 카테고리가 생성되어 예제 모드가 끝난다.
+  const isSample = counts.length === 0 && userCategories.length === 0;
 
   const chips = isSample
     ? sampleCategories.map((c) => ({

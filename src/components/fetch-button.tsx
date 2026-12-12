@@ -29,10 +29,15 @@ export function FetchButton() {
       }
 
       const added: number = data.added;
+      const failed: number = data.failed ?? 0;
+      const base =
+        added > 0 ? `신규 ${added}건을 가져왔어요.` : "새로운 뉴스가 없어요.";
       setNotice({
         kind: "success",
         text:
-          added > 0 ? `신규 ${added}건을 가져왔어요.` : "새로운 뉴스가 없어요.",
+          failed > 0
+            ? `${added > 0 ? base : "새 기사를 처리하지 못했어요."} ${failed}건은 번역·요약에 실패했어요. 다시 눌러 재시도해 주세요.`
+            : base,
         errors: data.errors ?? [],
       });
       router.refresh();
@@ -77,7 +82,7 @@ export function FetchButton() {
             />
           </svg>
         )}
-        {loading ? "가져오는 중…" : "뉴스 가져오기"}
+        {loading ? "번역·요약 중…" : "뉴스 가져오기"}
       </button>
 
       {notice?.kind === "success" && (
