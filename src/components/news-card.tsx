@@ -1,4 +1,5 @@
 import type { Article } from "@/db/schema";
+import { SaveButton } from "./save-button";
 
 const SOURCE_LABEL: Record<Article["source"], string> = {
   techcrunch: "TechCrunch",
@@ -13,9 +14,11 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 export function NewsCard({
   article,
   categoryName,
+  isSample,
 }: {
   article: Article;
   categoryName: string;
+  isSample?: boolean;
 }) {
   const date = article.publishedAt ?? article.fetchedAt;
 
@@ -53,16 +56,6 @@ export function NewsCard({
           {dateFormat.format(date)}
         </time>
         <div className="flex items-center gap-3">
-          {article.notionPageUrl && (
-            <a
-              href={article.notionPageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 hover:underline dark:bg-emerald-950 dark:text-emerald-300"
-            >
-              저장됨 ↗
-            </a>
-          )}
           <a
             href={article.url}
             target="_blank"
@@ -71,6 +64,11 @@ export function NewsCard({
           >
             원문 보기 ↗
           </a>
+          <SaveButton
+            articleId={article.id}
+            savedUrl={article.notionPageUrl}
+            disabled={isSample}
+          />
         </div>
       </div>
     </article>

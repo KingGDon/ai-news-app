@@ -18,13 +18,26 @@ const UUID_RE =
 
 const PAGE_SIZE = 9;
 
+// Notion 연결(OAuth)을 다녀온 뒤 보여 줄 안내
+const NOTION_NOTICE: Record<string, string> = {
+  saved: "Notion에 연결하고 뉴스를 저장했어요.",
+  connected: "Notion에 연결했어요.",
+  connect_failed: "Notion에 연결하지 못했어요. 다시 시도해 주세요.",
+  save_failed:
+    "Notion에 연결했지만 저장하지 못했어요. ‘뉴스 저장’을 다시 눌러 주세요.",
+};
+
 export default async function DashboardPage({
   searchParams,
 }: PageProps<"/dashboard">) {
   const { userId } = await auth();
   if (!userId) return <AuthModal />;
 
-  const { category, page: pageParam } = await searchParams;
+  const { category, page: pageParam, notion } = await searchParams;
+  const notionNotice =
+    typeof notion === "string" && Object.hasOwn(NOTION_NOTICE, notion)
+      ? NOTION_NOTICE[notion]
+      : null;
   const requested = typeof category === "string" ? category : null;
   const requestedPage =
     typeof pageParam === "string" && /^\d+$/.test(pageParam)
@@ -145,6 +158,15 @@ export default async function DashboardPage({
           <FetchButton />
         </div>
 
+        {notionNotice && (
+          <p
+            role="status"
+            className="mt-4 text-sm text-slate-600 dark:text-neutral-400"
+          >
+            {notionNotice}
+          </p>
+        )}
+
         {isSample && (
           <p
             role="status"
@@ -183,6 +205,7 @@ export default async function DashboardPage({
                 <NewsCard
                   article={article}
                   categoryName={categoryName.get(article.categoryId) ?? "기타"}
+                  isSample={isSample}
                 />
               </li>
             ))}

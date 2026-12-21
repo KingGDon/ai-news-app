@@ -185,11 +185,11 @@
 
 - **발행일**: `text-xs`, 한국어 날짜(예: `2026. 12. 12.`). 원본 발행일을 그대로 씁니다.
 - **원문 보기**: 새 탭 링크입니다(`target="_blank" rel="noopener noreferrer"`). 텍스트 링크 스타일(`text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-300`)이며 화살표(`↗`)를 붙입니다.
-- **Notion 저장**: 보조(outline) 버튼입니다.
-  - 미저장: `h-8 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-100 dark:border-neutral-700 dark:hover:bg-neutral-800`, 문구 `Notion에 저장`
+- **뉴스 저장**: 보조(outline) 버튼입니다(Notion 데이터베이스에 저장).
+  - 미저장: `h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium`, 문구 `뉴스 저장`
   - 저장 중: `disabled` + `저장 중…`
-  - 저장됨: 버튼 대신 배지(`rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300`) `저장됨`과 Notion 페이지 링크(`notionPageUrl`)를 보여 줍니다. 중복 저장을 막기 위해 저장 버튼은 다시 나타나지 않습니다.
-  - Notion 미연결: 클릭하면 연결 화면으로 안내합니다.
+  - 저장됨: 에메랄드색 `저장됨` 버튼. 누르면 Notion 페이지(`notionPageUrl`)가 새 탭에서 열리며, 다시 저장되지 않습니다.
+  - Notion 미연결: 클릭하면 Notion 승인 화면으로 이동하고, 돌아오면 해당 기사를 저장합니다.
 
 저작권을 위해 기사 전문은 보여 주지 않고, 요약과 원문 링크만 제공합니다.
 
