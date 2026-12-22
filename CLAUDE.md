@@ -70,6 +70,7 @@ push와 브랜치 삭제는 사용자가 요청할 때만 합니다. 절차를 �
 
 ### API
 - `POST /api/news/fetch`
+- `DELETE /api/articles/[id]` (카드의 X 버튼. DB에서 완전 삭제, Notion 페이지는 유지)
 - `POST /api/categories` (`PATCH`/`DELETE`는 미구현)
 - `GET /api/notion/oauth/start`, `GET /api/notion/oauth/callback`
 - `POST /api/notion/save { articleId }`
