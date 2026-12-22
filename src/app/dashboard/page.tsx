@@ -64,7 +64,7 @@ export default async function DashboardPage({
   );
 
   // 모든 쿼리는 userId로 범위를 제한한다.
-  const [userCategories, counts] = await Promise.all([
+  const [userCategories, counts, [{ n: collectedCount }]] = await Promise.all([
     db
       .select()
       .from(categories)
@@ -76,6 +76,8 @@ export default async function DashboardPage({
       .from(articles)
       .where(and(eq(articles.userId, userId), matchesQuery))
       .groupBy(articles.categoryId),
+    // 배지에 보여 줄 수집된 뉴스 총 개수 (검색어·카테고리와 무관)
+    db.select({ n: count() }).from(articles).where(eq(articles.userId, userId)),
   ]);
 
   // 저장된 기사가 하나도 없으면 DB 대신 예제 데이터(src/db/sample-data.ts)를 보여 준다.
@@ -170,9 +172,14 @@ export default async function DashboardPage({
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              오늘의 AI 뉴스
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                오늘의 AI 뉴스
+              </h1>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                총 {collectedCount}개의 뉴스
+              </span>
+            </div>
             <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
               최신 기사부터 보여 드려요.
             </p>
