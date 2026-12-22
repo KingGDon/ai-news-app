@@ -155,18 +155,29 @@ export function CategoryBar({
   categories,
   totalCount,
   selectedId,
+  query,
 }: {
   categories: CategoryChip[];
   totalCount: number;
   selectedId: string | null;
+  query: string;
 }) {
+  // 카테고리를 바꿔도 검색어는 유지한다.
+  const hrefFor = (categoryId: string | null) => {
+    const params = new URLSearchParams();
+    if (categoryId) params.set("category", categoryId);
+    if (query) params.set("q", query);
+    const qs = params.toString();
+    return qs ? `/dashboard?${qs}` : "/dashboard";
+  };
+
   return (
     <nav
       aria-label="카테고리"
       className="flex flex-wrap items-center gap-2"
     >
       <Chip
-        href="/dashboard"
+        href={hrefFor(null)}
         active={selectedId === null}
         label="전체"
         count={totalCount}
@@ -174,7 +185,7 @@ export function CategoryBar({
       {categories.map((c) => (
         <Chip
           key={c.id}
-          href={`/dashboard?category=${c.id}`}
+          href={hrefFor(c.id)}
           active={selectedId === c.id}
           label={c.name}
           count={c.count}
