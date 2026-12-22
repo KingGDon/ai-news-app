@@ -171,7 +171,7 @@
 
 | 영역 | 내용 | 클래스 |
 |---|---|---|
-| 상단 | 카테고리 배지(왼쪽), 출처(오른쪽) | `flex items-center justify-between gap-2` |
+| 상단 | 카테고리 배지와 출처(왼쪽), 삭제 X 버튼(오른쪽) | `flex items-center justify-between gap-2` |
 | 카테고리 배지 | 작은 알약 | `rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300` |
 | 출처 | `TechCrunch` / `The Verge` | `text-xs text-slate-500 dark:text-neutral-500` |
 | 제목 | `titleKo` | `mt-3 text-base font-semibold leading-snug` (최대 2줄: `line-clamp-2`) |
