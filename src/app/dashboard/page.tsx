@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sampleArticles, sampleCategories } from "@/db/sample-data";
 import { articles, categories, type Article } from "@/db/schema";
@@ -9,6 +9,7 @@ import { FetchButton } from "@/components/fetch-button";
 import { Header } from "@/components/header";
 import { NewsCard } from "@/components/news-card";
 import { Pagination } from "@/components/pagination";
+import { SearchBar } from "@/components/search-bar";
 import { AuthModal } from "../auth-modal";
 
 export const metadata: Metadata = { title: "대시보드 · AI 뉴스 수집기" };
@@ -33,7 +34,8 @@ export default async function DashboardPage({
   const { userId } = await auth();
   if (!userId) return <AuthModal />;
 
-  const { category, page: pageParam, notion } = await searchParams;
+  const { category, page: pageParam, q, notion } = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const notionNotice =
     typeof notion === "string" && Object.hasOwn(NOTION_NOTICE, notion)
       ? NOTION_NOTICE[notion]
@@ -43,6 +45,23 @@ export default async function DashboardPage({
     typeof pageParam === "string" && /^\d+$/.test(pageParam)
       ? Number(pageParam)
       : 1;
+
+  // 검색 대상: 한국어 제목, 원문 제목, 요약 (대소문자 구분 없음).
+  // %, _, \는 와일드카드가 아니라 글자 그대로 찾는다.
+  const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+  const matchesQuery = query
+    ? or(
+        ilike(articles.titleKo, pattern),
+        ilike(articles.titleOriginal, pattern),
+        ilike(articles.summaryKo, pattern),
+      )
+    : undefined;
+  const needle = query.toLowerCase();
+  const matchedSamples = sampleArticles.filter((a) =>
+    [a.titleKo, a.titleOriginal, a.summaryKo].some((text) =>
+      text.toLowerCase().includes(needle),
+    ),
+  );
 
   // 모든 쿼리는 userId로 범위를 제한한다.
   const [userCategories, counts] = await Promise.all([
@@ -55,19 +74,20 @@ export default async function DashboardPage({
     db
       .select({ categoryId: articles.categoryId, n: count() })
       .from(articles)
-      .where(eq(articles.userId, userId))
+      .where(and(eq(articles.userId, userId), matchesQuery))
       .groupBy(articles.categoryId),
   ]);
 
   // 저장된 기사가 하나도 없으면 DB 대신 예제 데이터(src/db/sample-data.ts)를 보여 준다.
   // 카테고리를 추가하면 기본 카테고리가 생성되어 예제 모드가 끝난다.
-  const isSample = counts.length === 0 && userCategories.length === 0;
+  // 기사는 반드시 카테고리를 가지므로 카테고리 유무로 판단한다(counts는 검색 결과 수).
+  const isSample = userCategories.length === 0;
 
   const chips = isSample
     ? sampleCategories.map((c) => ({
         id: c.id!,
         name: c.name,
-        count: sampleArticles.filter((a) => a.categoryId === c.id).length,
+        count: matchedSamples.filter((a) => a.categoryId === c.id).length,
       }))
     : userCategories.map((c) => ({
         id: c.id,
@@ -90,7 +110,7 @@ export default async function DashboardPage({
 
   let list: Article[];
   if (isSample) {
-    list = sampleArticles
+    list = matchedSamples
       .filter((a) => !selected || a.categoryId === selected.id)
       .map((a) => ({
         id: a.id!,
@@ -119,6 +139,7 @@ export default async function DashboardPage({
         and(
           eq(articles.userId, userId),
           selected ? eq(articles.categoryId, selected.id) : undefined,
+          matchesQuery,
         ),
       )
       // 최신순. 발행일이 없는 기사는 뒤로, 같으면 수집 시각 순.
@@ -137,6 +158,7 @@ export default async function DashboardPage({
   const hrefFor = (p: number) => {
     const params = new URLSearchParams();
     if (selected) params.set("category", selected.id);
+    if (query) params.set("q", query);
     if (p > 1) params.set("page", String(p));
     const qs = params.toString();
     return qs ? `/dashboard?${qs}` : "/dashboard";
@@ -177,22 +199,48 @@ export default async function DashboardPage({
           </p>
         )}
 
-        <div className="mt-6">
-          <CategoryBar
-            categories={chips}
-            totalCount={totalCount}
-            selectedId={selected?.id ?? null}
+        {/* 넓은 화면에서는 카테고리 줄 오른쪽 끝에 검색창을 둔다. */}
+        <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 lg:flex-1">
+            <CategoryBar
+              categories={chips}
+              totalCount={totalCount}
+              selectedId={selected?.id ?? null}
+              query={query}
+            />
+          </div>
+          <SearchBar
+            query={query}
+            categoryId={selected?.id ?? null}
+            resetHref={
+              selected ? `/dashboard?category=${selected.id}` : "/dashboard"
+            }
           />
         </div>
+        {query && (
+          <p
+            role="status"
+            className="mt-4 text-sm text-slate-600 lg:text-right dark:text-neutral-400"
+          >
+            ‘{query}’ 검색 결과 {listTotal}건
+          </p>
+        )}
 
         {list.length === 0 ? (
           <div className="mt-6 rounded-xl border border-dashed border-slate-300 p-12 text-center dark:border-neutral-700">
             <p className="font-medium">
-              {selected
-                ? "이 카테고리에는 아직 뉴스가 없어요"
-                : "아직 가져온 뉴스가 없어요"}
+              {query
+                ? "검색 결과가 없어요"
+                : selected
+                  ? "이 카테고리에는 아직 뉴스가 없어요"
+                  : "아직 가져온 뉴스가 없어요"}
             </p>
-            {!selected && (
+            {query && (
+              <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
+                다른 검색어를 입력해 보세요.
+              </p>
+            )}
+            {!query && !selected && (
               <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
                 ‘뉴스 가져오기’를 눌러 최신 AI 뉴스를 불러오세요.
               </p>
